@@ -240,7 +240,8 @@ def recogn_thread_fun():
             preTime = time.time()
             descriptors = share_param.facerec_system.sdk.get_descriptor_batch(faceAligns)
             # preTime = time.time()
-            attributes = share_param.facerec_system.sdk.attributes.detect_batch(faceAligns)
+            attributes = [[] for i in range(len(faceAligns))]
+            # attributes = share_param.facerec_system.sdk.attributes.detect_batch(faceAligns)
             # print("Attributes of",len(faceAligns), time.time() - preTime)
             del faceAligns
 
@@ -261,6 +262,7 @@ def recogn_thread_fun():
                     faceInfo.append(user_name)
                     faceInfo.append(distance[0])
 
+            print(attributes)
             for faceInfo, attribute in zip(faceInfos, attributes):
                 faceInfo.append(attribute)
         

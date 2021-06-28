@@ -29,8 +29,8 @@ def get_config_yaml(local_file) -> json:
     try:
         with open(local_file, 'r') as fp:
             res = yaml.load(fp, Loader=yaml.FullLoader)
-    except:
-        print(f"[Error] Read yaml {local_file}")
+    except Exception as e:
+        print(f"[Error] Read yaml {local_file}: {e}")
     return res
 
 

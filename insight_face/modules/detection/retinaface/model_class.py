@@ -40,6 +40,7 @@ class RetinaFace(BaseFaceDetector):
         self.model = load_model(self.model, model_urls[backbone], True if self.config["device"] == "cpu" else False)
         self.model.eval()
         self.model.to(self.device)
+        self.model.half()
         self.model_input_shape = None
         self.resize_scale = None
 
@@ -70,7 +71,7 @@ class RetinaFace(BaseFaceDetector):
     def _predict_raw(self, image: np.ndarray) -> Tuple[Tensor, Tensor, Tensor]:
         img = image.transpose((2, 0, 1))
         img = torch.from_numpy(img).unsqueeze(0)
-        img = img.to(self.device)
+        img = img.to(self.device).half()
         pred = self.model(img)
         # loc = loc.detach().cpu().numpy()
         # conf = conf.detach().cpu().numpy()
@@ -180,7 +181,7 @@ class RetinaFace(BaseFaceDetector):
             img = image.transpose((2, 0, 1))
             imgs.append(torch.from_numpy(img))
 
-        imgs = torch.stack(imgs).to(self.device)
+        imgs = torch.stack(imgs).to(self.device).half()
         pred = self.model(imgs)
         return pred
 

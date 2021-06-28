@@ -28,6 +28,7 @@ class InsightFaceEmbedder(BaseFaceEmbedder):
 
         self.embedder.eval()
         self.embedder.to(self.device)
+        self.embedder.half()
 
         mean = [0.5] * 3
         std = [0.5 * 256 / 255] * 3
@@ -35,7 +36,7 @@ class InsightFaceEmbedder(BaseFaceEmbedder):
         self.preprocess = transforms.Compose([transforms.ToTensor(), transforms.Normalize(mean, std)])
 
     def _preprocess(self, face: np.ndarray) -> np.ndarray:
-        face_tensor = self.preprocess(face).unsqueeze(0).to(self.device)
+        face_tensor = self.preprocess(face).unsqueeze(0).to(self.device).half()
         return face_tensor
 
     def _predict_raw(self, face: np.ndarray) -> np.ndarray:
@@ -60,7 +61,7 @@ class InsightFaceEmbedder(BaseFaceEmbedder):
 
     def _predict_raw_batch(self, faces: List[torch.Tensor]) -> torch.Tensor:
         with torch.no_grad():
-            faces = torch.stack(faces).to(self.device)
+            faces = torch.stack(faces).to(self.device).half()
             features = self.embedder(faces)
         return features
 
