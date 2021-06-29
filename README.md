@@ -69,7 +69,8 @@ wget https://github.com/Kitware/CMake/releases/download/v3.19.3/cmake-3.19.3.tar
 tar xvzf cmake-3.19.3.tar.gz<br/>
 cd cmake-3.19.3<br/>
 ./configure --prefix=~/cmake &&  make -j<br/>
-
+cd ~
+alias cmake=~/cmake-3.19.3/bin/cmake
 git clone https://github.com/facebookresearch/faiss.git<br/>
 cd faiss<br/>
 cmake  -B build -DCMAKE_CXX_COMPILER=clang++-8 -DFAISS_ENABLE_GPU=OFF  -DPython_EXECUTABLE=$(which python3) -DFAISS_OPT_LEVEL=generic -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON<br/>
