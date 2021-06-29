@@ -74,7 +74,7 @@ alias cmake=~/cmake-3.19.3/bin/cmake
 git clone https://github.com/facebookresearch/faiss.git<br/>
 cd faiss<br/>
 cmake  -B build -DCMAKE_CXX_COMPILER=clang++-8 -DFAISS_ENABLE_GPU=OFF  -DPython_EXECUTABLE=$(which python3) -DFAISS_OPT_LEVEL=generic -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON<br/>
-
+make -j2
 cd build/faiss/python<br/>
 python setup.py build<br/>
 sudo python setup.py install<br/>
