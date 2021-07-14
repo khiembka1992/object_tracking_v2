@@ -72,7 +72,8 @@ class RetinaFace(BaseFaceDetector):
         img = image.transpose((2, 0, 1))
         img = torch.from_numpy(img).unsqueeze(0)
         img = img.to(self.device).half()
-        pred = self.model(img)
+        with torch.no_grad():
+            pred = self.model(img)
         # loc = loc.detach().cpu().numpy()
         # conf = conf.detach().cpu().numpy()
         # landms = landms.detach().cpu().numpy()
@@ -182,7 +183,8 @@ class RetinaFace(BaseFaceDetector):
             imgs.append(torch.from_numpy(img))
 
         imgs = torch.stack(imgs).to(self.device).half()
-        pred = self.model(imgs)
+        with torch.no_grad():
+            pred = self.model(imgs)
         return pred
 
     def _postprocess_batch(self, raw_predictions: List[Tuple[Tensor, Tensor, Tensor]], preprocess_sizes) -> List[Tuple[np.ndarray, np.ndarray]]:
