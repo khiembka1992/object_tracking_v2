@@ -77,7 +77,7 @@ cmake  -B build -DCMAKE_CXX_COMPILER=clang++-8 -DFAISS_ENABLE_GPU=OFF  -DPython_
 make -j2
 cd build/faiss/python<br/>
 python setup.py build<br/>
-sudo python setup.py install<br/>
+sudo python3 setup.py install<br/>
 
 # Other
 sudo apt install libcanberra-gtk-module libcanberra-gtk3-module<br/>
