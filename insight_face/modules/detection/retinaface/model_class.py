@@ -14,9 +14,17 @@ from ....utils.load_utils import load_model
 from .dependencies.utils import decode, decode_landm, py_cpu_nms
 from .dependencies.prior_box import PriorBox
 
+from ....utils.load_utils import get_file_from_url
+from torch2trt import TRTModule
+
 model_urls = {
     "res50": "https://bitbucket.org/khiembka1992/data/raw/abe66827e127477581587e7e90cdefaab459c426/InsightFace/Resnet50_Final.pth",
     "mnet1": "https://bitbucket.org/khiembka1992/data/raw/abe66827e127477581587e7e90cdefaab459c426/InsightFace/mobilenet0.25_Final.pth",
+}
+
+model_trt_urls = {
+    "res50": "https://bitbucket.org/khiembka1992/data/raw/e9fa4afb2bec8e00b2b9ede9cf0b9eb80d31d63d/InsightFace/mnet1_trt.pt",
+    "mnet1": "https://bitbucket.org/khiembka1992/data/raw/e9fa4afb2bec8e00b2b9ede9cf0b9eb80d31d63d/InsightFace/mnet1_trt.pt",
 }
 
 class RetinaFace(BaseFaceDetector):
@@ -36,11 +44,19 @@ class RetinaFace(BaseFaceDetector):
 
         self.model_config = self.model_config[backbone]
         self.device = torch.device(self.config["device"])
-        self.model = ModelClass(self.model_config, phase="test")
-        self.model = load_model(self.model, model_urls[backbone], True if self.config["device"] == "cpu" else False)
-        self.model.eval()
-        self.model.to(self.device)
-        self.model.half()
+
+        if config["tensorrt"]:
+            print("RetinaFace TensorRT")
+            url = model_trt_urls[backbone]
+            model_trt_path = get_file_from_url(url, unzip=False)
+            self.model = TRTModule()
+            self.model.load_state_dict(torch.load(model_trt_path))
+        else:
+            self.model = ModelClass(self.model_config, phase="test")
+            self.model = load_model(self.model, model_urls[backbone], True if self.config["device"] == "cpu" else False)
+            self.model.eval()
+            self.model.to(self.device)
+            self.model.half()
         self.model_input_shape = None
         self.resize_scale = None
 
