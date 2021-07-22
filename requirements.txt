@@ -139,3 +139,5 @@ xkit==0.0.0
 youtube-dl==2018.3.14
 zipp==3.4.1
 zope.interface==4.3.2
+gTTS==2.2.3
+pydub==0.25.1
