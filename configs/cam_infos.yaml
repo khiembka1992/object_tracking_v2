@@ -1,12 +1,12 @@
 CamInfos:
   - DeviceID: 1
-    LinkRTSP: rtsp://admin:123456a@@10.38.61.114
-    illumination_threshold: 0.35
-    blur_threshold: 0.8  #0.70
+    LinkRTSP: 0
+    illumination_threshold: 0.3
+    blur_threshold: 0.1  #0.70
   - DeviceID: 2
-    LinkRTSP: rtsp://admin:123456a@@10.38.61.248
-    illumination_threshold: 0.35
-    blur_threshold: 0.8  #0.70
+    LinkRTSP: rtsp://admin:123456a@@10.38.79.209
+    illumination_threshold: 0.3
+    blur_threshold: 0.35  #0.70
   # - DeviceID: 2
   #   LinkRTSP: r
   # - DeviceID: 3
