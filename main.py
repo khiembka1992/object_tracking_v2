@@ -23,7 +23,7 @@ handler = logging.FileHandler("main.log")
 handler.setFormatter(formatter)
 
 main_logger = logging.getLogger(__name__)
-# main_logger.setLevel(logging.INFO)
+main_logger.setLevel(logging.DEBUG)
 main_logger.addHandler(handler)
 
 def cam_thread_fun(deviceID: int, camURL: str):
