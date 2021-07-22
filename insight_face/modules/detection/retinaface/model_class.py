@@ -201,7 +201,11 @@ class RetinaFace(BaseFaceDetector):
         imgs = torch.stack(imgs).to(self.device).half()
         with torch.no_grad():
             pred = self.model(imgs)
-        return pred
+
+        ret = []
+        for item in pred:
+            ret.append(item.float())
+        return ret
 
     def _postprocess_batch(self, raw_predictions: List[Tuple[Tensor, Tensor, Tensor]], preprocess_sizes) -> List[Tuple[np.ndarray, np.ndarray]]:
         dets_batch = []

@@ -270,7 +270,7 @@ def recogn_thread_fun():
                     faceInfo.append(user_name)
                     faceInfo.append(distance[0])
 
-            print(attributes)
+            # print(attributes)
             for faceInfo, attribute in zip(faceInfos, attributes):
                 faceInfo.append(attribute)
         

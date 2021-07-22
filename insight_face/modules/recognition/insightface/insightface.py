@@ -78,7 +78,7 @@ class InsightFaceEmbedder(BaseFaceEmbedder):
         with torch.no_grad():
             faces = torch.stack(faces).to(self.device).half()
             features = self.embedder(faces)
-        return features
+        return features.float()
 
     def _postprocess_batch(self, raw_predictions: torch.Tensor) -> np.ndarray:
         raw_predictions = raw_predictions.cpu().numpy()

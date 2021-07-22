@@ -45,7 +45,7 @@ class FaceAttributes():
         # print(self.model_config)
         # self.model = torch.load(self.model_config["weights"], map_location=self.device)
         self.model = torch.hub.load('ultralytics/yolov5', 'custom', pt_file).to(self.device).eval()
-        # print(self.model)
+        self.model.half()
         self.names = self.model.module.names if hasattr(self.model, 'module') else self.model.names
         print(self.names)
 
@@ -145,8 +145,9 @@ class FaceAttributes():
 
         # Inference
         preTime = time.time()
-        pred = self.model(imgs, augment=self.model_config["augment"])[0]
-        # print(f'Attributes: {time.time() - preTime:.3f}')
+        with torch.no_grad():
+            pred = self.model(imgs.half(), augment=self.model_config["augment"])[0].float()
+        print(f'Attributes: {time.time() - preTime:.3f}')
 
         # Apply NMS
         preds = non_max_suppression(pred, self.model_config["conf_thres"], self.model_config["iou_thres"], agnostic=self.model_config["agnostic_nms"])
