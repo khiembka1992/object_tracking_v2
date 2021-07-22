@@ -4,7 +4,69 @@ from core import share_param
 import numpy as np
 import cv2
 import base64
+from datetime import datetime
+from gtts import gTTS
+from io import BytesIO
+from pydub import AudioSegment
+from pydub.playback import play
     
+# soap_format = '''<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:esm="http://esmac.ewallet.lpb.com" xmlns:xsd="http://request.ewallet.lpb.com/xsd" xmlns:xsd1="http://common.entity.ewallet.lpb.com/xsd">
+#    <soapenv:Header/>
+#    <soapenv:Body>
+#       <esm:faceSearch>
+#          <!--Optional:-->
+#          <esm:request>
+#             <!--Optional:-->
+#             <xsd:header>
+#                <!--Optional:-->
+#                <xsd1:channelCode>M</xsd1:channelCode>
+#                <!--Optional:-->
+#                <xsd1:deviceId>khiemtv</xsd1:deviceId>
+#                <!--Optional:-->
+#                <xsd1:ip>127.0.0.1</xsd1:ip>
+#                <!--Optional:-->
+#                <xsd1:txnId>{txnId}</xsd1:txnId>
+#                <!--Optional:-->
+#                <xsd1:txnTime>{txnTime}</xsd1:txnTime>
+#                <!--Optional:-->
+#                <xsd1:userName>khiemtv</xsd1:userName>
+#             </xsd:header>
+#             <!--Optional:-->
+#             <xsd:imageFace>{base64}</xsd:imageFace>
+#          </esm:request>
+#       </esm:faceSearch>
+#    </soapenv:Body>
+# </soapenv:Envelope>'''
+
+
+soap_format = '''<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:esm="http://esmac.ewallet.lpb.com" xmlns:xsd="http://request.showroom.ewallet.lpb.com/xsd" xmlns:xsd1="http://common.entity.ewallet.lpb.com/xsd">
+   <soapenv:Header/>
+   <soapenv:Body>
+      <esm:getSmartCustVip>
+         <!--Optional:-->
+         <esm:request>
+            <!--Optional:-->
+            <xsd:header>
+               <!--Optional:-->
+               <xsd1:channelCode>M</xsd1:channelCode>
+               <!--Optional:-->
+               <xsd1:deviceId>hungdv</xsd1:deviceId>
+               <!--Optional:-->
+               <xsd1:ip>127.0.0.1</xsd1:ip>
+               <!--Optional:-->
+               <xsd1:txnId>{txnId}</xsd1:txnId>
+               <!--Optional:-->
+               <xsd1:txnTime>{txnTime}</xsd1:txnTime>
+               <!--Optional:-->
+               <xsd1:userName>hungdv</xsd1:userName>
+            </xsd:header>
+            <!--Zero or more repetitions:-->
+            <xsd:imgBase64>{base64}</xsd:imgBase64>
+         </esm:request>
+      </esm:getSmartCustVip>
+   </soapenv:Body>
+</soapenv:Envelope>'''
+
 def get_config_json(local_file) -> json:
     """
     Get deverlop config
@@ -64,5 +126,21 @@ def opencv_to_base64(image: np.ndarray) -> str:
         raise ValueError("image empty!")
     # image = cv2.cvtColor(image, cv2.COLOR_RGB2BGR)
     retval, buffer = cv2.imencode(".jpg", image)
-    bas64img = base64.b64encode(buffer)
+    bas64img = base64.b64encode(buffer).decode("utf-8")
     return bas64img
+
+def get_soap_message(base64_img: str) -> str:
+    txnId = datetime.now().strftime("%Y%m%d%H%M%S%f")[:-3]
+    txnTime = txnId
+    soap_message = soap_format.format(txnId=txnId, txnTime=txnTime, base64=base64_img)
+    return soap_message
+
+def say_name(name: str):
+    print("say_name", name)
+    tts = gTTS(text=f'Xin chào, {name}', lang='vi')
+    fp = BytesIO()
+    tts.write_to_fp(fp)
+    fp.seek(0)
+
+    song = AudioSegment.from_file(fp, format="mp3")
+    play(song)

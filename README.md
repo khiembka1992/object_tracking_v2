@@ -82,3 +82,7 @@ sudo python3 setup.py install<br/>
 # Other
 sudo apt install libcanberra-gtk-module libcanberra-gtk3-module<br/>
 pip install opencv-contrib-python<br/>
+# Install lib
+```
+pip install gTTS pydub  #Text to speech and play sound
+```
