@@ -117,4 +117,4 @@ venv.bak/
 /datalab
 /configs/sdk_config_openvino.yaml
 /insight_face_openvino
-main_openvino.py
+/main_openvino.py
