@@ -448,17 +448,26 @@ def redis_thread_fun():
             if max_name is None or max_name == "" or max_score<0.75:
                 continue
 
-            if max_name not in namesays:
-                namesays[max_name] = time.time()
-                # print("say_name", max_name)
-                support.say_name(max_name)
-            else:
-                if time.time() - namesays[max_name] > 60:
-                    namesays[max_name] = time.time()
-                    # print("say_name", max_name)
-                    support.say_name(max_name)
-                else:
-                    namesays[max_name] = time.time()
+            try:
+                sayname_message = {"name": max_name}
+                response = requests.post(share_param.dev_config["APISERVER"]["sayname_url"], json = sayname_message, headers = {"Content-Type": "application/json"}, timeout=3)
+            except requests.exceptions.ConnectTimeout as e:
+                main_logger.error("Add sayname time out!")
+                continue
+            except:
+                continue
+
+            # if max_name not in namesays:
+            #     namesays[max_name] = time.time()
+            #     # print("say_name", max_name)
+            #     support.say_name(max_name)
+            # else:
+            #     if time.time() - namesays[max_name] > 60:
+            #         namesays[max_name] = time.time()
+            #         # print("say_name", max_name)
+            #         support.say_name(max_name)
+            #     else:
+            #         namesays[max_name] = time.time()
 
 if __name__ == '__main__':
     main_logger.info("Starting application")
@@ -467,7 +476,7 @@ if __name__ == '__main__':
     share_param.dev_config = support.get_config_yaml("configs/dev_config.yaml")
     share_param.cam_infos = support.get_config_yaml("configs/cam_infos.yaml")    
     main_logger.info("Done reading configs")
-    share_param.batch_size = len(share_param.cam_infos["CamInfos"])
+    share_param.batch_size = max(2,len(share_param.cam_infos["CamInfos"]))
     main_logger.info("Init FaceRecognitionSystem")
     share_param.facerec_system = FaceRecognitionSystem(share_param.dev_config["DATA"]["photo_path"], share_param.sdk_config )
     main_logger.info("Init TrackingMultiCam")
