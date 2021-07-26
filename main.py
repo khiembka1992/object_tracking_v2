@@ -6,7 +6,7 @@ import os
 from datetime import datetime
 import cv2
 import numpy as np
-import redis
+# import redis
 
 from core import support, share_param
 from insight_face.modules.tracking.custom_tracking import TrackingMultiCam
