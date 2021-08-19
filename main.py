@@ -540,8 +540,8 @@ def redis_thread_fun():
                         support.say_name(name)
                     else:
                         namesays[name] = time.time()
-        except:
-            print("Error can't say name")
+        except Exception as e:
+            print("Error can't say name:", e)
             continue
 
 if __name__ == '__main__':
