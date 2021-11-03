@@ -13,18 +13,29 @@ from core import support, share_param
 from insight_face.modules.tracking.custom_tracking import TrackingMultiCam
 from insight_face.utils.database import FaceRecognitionSystem
 from insight_face.modules.evalution.custom_evaluter import CustomEvaluter
-# import csv
 import logging
 import requests
 
 import xml.etree.ElementTree as ET
+class UserInfo:
+    FACE_SIZE           = 0
+    SHARPNESS           = 1
+    STRAIGHT            = 2            
+    FIRST_SEE_TIME      = 3
+    FACE_CROP_EXPAND    = 4
+    PUSHED              = 5
+    LAST_SEE_TIME       = 6
+    REAL_NAME           = 7
+    NUMBER_PUSHED       = 8
+
+user_info = {}  #{username:[FACE_SIZE, SHARPNESS, STRAIGHT, FIRST_SEE_TIME, FACE_CROP_EXPAND, PUSHED, LAST_SEE_TIME, REAL_NAME, NUMBER_PUSHED]}
 
 formatter = logging.Formatter('%(asctime)s %(levelname)s %(message)s')
 handler = logging.FileHandler("main.log")        
 handler.setFormatter(formatter)
 
 main_logger = logging.getLogger(__name__)
-main_logger.setLevel(logging.INFO)
+main_logger.setLevel(logging.DEBUG)
 main_logger.addHandler(handler)
 
 def cam_thread_fun(deviceID: int, camURL: str):
@@ -187,15 +198,12 @@ def detect_thread_fun():
 
         # main_logger.debug(f"Detect Time: {time.time() - totalTime}")
 
-user_qualityscore_face_firsttime = {}  #{username:[facesize, blur, straight, firsttime, faceCropExpand, Pushed, lastSeeTime, customerName]}
 
 def recogn_thread_fun():
 
-    global user_qualityscore_face_firsttime
+    global user_info
     totalTime = time.time()
     trackidtoname = {}      #{(deviceID,trackID): name}
-
-    # user_qualityscore_face_firsttime = {}  #{username:[facesize, blur, straight, firsttime, faceCropExpand, Pushed, lastSeeTime, customerName, numPush]}
 
     FPS = {}
 
@@ -210,37 +218,47 @@ def recogn_thread_fun():
         totalTime = time.time()
         time.sleep(0.001)
 
-        for user in list(user_qualityscore_face_firsttime):
-            if time.time() - user_qualityscore_face_firsttime[user][6] > 1800.0:
+        for user in list(user_info):
+            if time.time() - user_info[user][UserInfo.LAST_SEE_TIME] > 1800.0:
                 share_param.facerec_system.del_photo_by_user_name(user)
-                del user_qualityscore_face_firsttime[user]
+                del user_info[user]
                 trackidtoname = { k:v for k, v in trackidtoname.items() if v!=user }
+                main_logger.info(f"Remove {user} from database")
+                continue
+            
+            # Remove user is not customer
+            if user_info[user][UserInfo.LAST_SEE_TIME] - user_info[user][UserInfo.FIRST_SEE_TIME] < 30 and time.time() - user_info[user][UserInfo.LAST_SEE_TIME] > 30:
+                support.add_redis_queue(user, None)
+                share_param.facerec_system.del_photo_by_user_name(user)
+                del user_info[user]
+                trackidtoname = { k:v for k, v in trackidtoname.items() if v!=user }
+                main_logger.info(f"Remove {user} from database and smartqueue")
                 continue
 
             #Check new request
-            if user_qualityscore_face_firsttime[user][5]:
+            if user_info[user][UserInfo.PUSHED]:
                 continue
             #Check if user already has an customer name?
-            if user_qualityscore_face_firsttime[user][7] != "":
+            if user_info[user][UserInfo.REAL_NAME] != "":
                 continue
 
-            if user_qualityscore_face_firsttime[user][8] > 0:
-                continue
+            # if user_info[user][UserInfo.NUMBER_PUSHED] > 0:
+            #     continue
 
             #Check time from the last best face.
-            if time.time() - user_qualityscore_face_firsttime[user][3] < 2.0:
+            if time.time() - user_info[user][UserInfo.FIRST_SEE_TIME] < 2.0:
                 continue
 
-            filename = f"{user}_{user_qualityscore_face_firsttime[user][8]}.jpg"
+            filename = f"{user}_{user_info[user][UserInfo.NUMBER_PUSHED]}.jpg"
             photo_path = os.path.join("dataset/bestphotos", filename)
-            equ = cv2.cvtColor(user_qualityscore_face_firsttime[user][4], cv2.COLOR_RGB2BGR)
+            equ = cv2.cvtColor(user_info[user][UserInfo.FACE_CROP_EXPAND], cv2.COLOR_RGB2BGR)
 
             cv2.imwrite(photo_path,  equ)
             support.add_redis_queue(user, equ)
             
-            user_qualityscore_face_firsttime[user][4] = None
-            user_qualityscore_face_firsttime[user][5] = True
-            user_qualityscore_face_firsttime[user][8] += 1
+            user_info[user][UserInfo.FACE_CROP_EXPAND] = None
+            user_info[user][UserInfo.PUSHED] = True
+            user_info[user][UserInfo.NUMBER_PUSHED] += 1
             main_logger.info(f"Push face {user} to redis")
 
         if share_param.detect_queue.empty():
@@ -341,7 +359,7 @@ def recogn_thread_fun():
                 if (deviceId,trackid) in trackidtoname:
                     if score > share_param.dev_config["DEV"]["face_reg_score"]:
                         trackidtoname[(deviceId,trackid)] = user_name
-                        user_qualityscore_face_firsttime[user_name][6] = time.time()    #Update lastSeeTime
+                        user_info[user_name][UserInfo.LAST_SEE_TIME] = time.time()    #Update lastSeeTime
                         # print("1UpdateTime")
 
                     cv2.rectangle(rgbDraw, (int(bbox[0]), int(bbox[1])), (int(bbox[2]), int(bbox[3])), (0, 255, 0), 2)
@@ -371,15 +389,15 @@ def recogn_thread_fun():
                                 main_logger.debug("1 not straight face")
                                 continue
                             #End check straight face again
-
+                            
                             share_param.facerec_system.add_photo_descriptor_by_user_name(faceCropExpand, descriptor, trackidtoname[(deviceId,trackid)])
-                            if threshnotblur > user_qualityscore_face_firsttime[trackidtoname[(deviceId,trackid)]][1]:
+                            if threshnotblur > user_info[trackidtoname[(deviceId,trackid)]][UserInfo.SHARPNESS]:
                                 # if score < share_param.dev_config["DEV"]["face_reg_score"]:
-                                user_qualityscore_face_firsttime[trackidtoname[(deviceId,trackid)]][0] = faceSize
-                                user_qualityscore_face_firsttime[trackidtoname[(deviceId,trackid)]][1] = threshnotblur
-                                user_qualityscore_face_firsttime[trackidtoname[(deviceId,trackid)]][4] = faceCropExpand                                
-                                user_qualityscore_face_firsttime[trackidtoname[(deviceId,trackid)]][5] = False
-                                user_qualityscore_face_firsttime[trackidtoname[(deviceId,trackid)]][3] = time.time()
+                                user_info[trackidtoname[(deviceId,trackid)]][UserInfo.FACE_SIZE] = faceSize
+                                user_info[trackidtoname[(deviceId,trackid)]][UserInfo.SHARPNESS] = threshnotblur
+                                user_info[trackidtoname[(deviceId,trackid)]][UserInfo.FACE_CROP_EXPAND] = faceCropExpand                                
+                                user_info[trackidtoname[(deviceId,trackid)]][UserInfo.PUSHED] = False
+                                # user_info[trackidtoname[(deviceId,trackid)]][UserInfo.FIRST_SEE_TIME] = time.time()
                                 main_logger.info(f"Found a better face of {trackidtoname[(deviceId,trackid)]}")
 
                 
@@ -390,7 +408,7 @@ def recogn_thread_fun():
                     cv2.putText(rgbDraw, "{} {} {} {:03.3f} {:03.3f} {:03.3f} {}".format(attribute, trackid, user_name, score, threshillumination, threshnotblur, overlap), (int(bbox[0]), int(y)), cv2.FONT_HERSHEY_SIMPLEX, 0.75, (0, 255, 0), 2)
 
                     # print("2UpdateTime")
-                    user_qualityscore_face_firsttime[user_name][6] = time.time()    #Update lastSeeTime
+                    user_info[user_name][UserInfo.LAST_SEE_TIME] = time.time()    #Update lastSeeTime
 
                     if isStraightFace and isillumination and not overlap:
                         bNotIn = share_param.facerec_system.sdk.check_not_in_database_notface(descriptor)
@@ -417,13 +435,13 @@ def recogn_thread_fun():
                             #End check straight face again
 
                             share_param.facerec_system.add_photo_descriptor_by_user_name(faceCropExpand, descriptor, user_name)
-                            if threshnotblur > user_qualityscore_face_firsttime[user_name][1]:
+                            if threshnotblur > user_info[user_name][UserInfo.SHARPNESS]:
                                 # if score < share_param.dev_config["DEV"]["face_reg_score"]:
-                                user_qualityscore_face_firsttime[user_name][0] = faceSize
-                                user_qualityscore_face_firsttime[user_name][1] = threshnotblur
-                                user_qualityscore_face_firsttime[user_name][4] = faceCropExpand
-                                user_qualityscore_face_firsttime[user_name][5] = False
-                                user_qualityscore_face_firsttime[user_name][3] = time.time()
+                                user_info[user_name][UserInfo.FACE_SIZE] = faceSize
+                                user_info[user_name][UserInfo.SHARPNESS] = threshnotblur
+                                user_info[user_name][UserInfo.FACE_CROP_EXPAND] = faceCropExpand
+                                user_info[user_name][UserInfo.PUSHED] = False
+                                # user_info[user_name][UserInfo.FIRST_SEE_TIME] = time.time()
                                 main_logger.info(f"Found a better face of {user_name}")
 
                 else:
@@ -458,7 +476,7 @@ def recogn_thread_fun():
                             
                             trackidtoname[(deviceId,trackid)] = new_user_name
                             share_param.facerec_system.add_photo_descriptor_by_user_name(faceCropExpand, descriptor, new_user_name)
-                            user_qualityscore_face_firsttime[new_user_name] = [faceSize, threshnotblur, isStraightFace, time.time(), faceCropExpand, False, time.time(), "", 0]
+                            user_info[new_user_name] = [faceSize, threshnotblur, isStraightFace, time.time(), faceCropExpand, False, time.time(), "", 0]
                             filename = new_user_name + "F.jpg"
                             photo_path = os.path.join("dataset/firstphotos", filename)
 
@@ -469,9 +487,9 @@ def recogn_thread_fun():
                             full_bgr =  cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
                             cv2.imwrite(os.path.join("dataset/firstphotos", new_user_name + "U.jpg"), full_bgr)
                             
-                            # user_qualityscore_face_firsttime[new_user_name][4] = None
-                            # user_qualityscore_face_firsttime[new_user_name][5] = True
-                            # user_qualityscore_face_firsttime[new_user_name][8] += 1
+                            # user_info[new_user_name][4] = None
+                            # user_info[new_user_name][5] = True
+                            # user_info[new_user_name][8] += 1
                             main_logger.info(f"Add new face {new_user_name}")
             
             support.add_imshow_queue(deviceId, rgbDraw)
@@ -511,7 +529,7 @@ def imshow_thread_fun():
     cv2.destroyAllWindows()
 
 def redis_thread_fun():
-    global user_qualityscore_face_firsttime
+    global user_info
     namespaces = {
         'ax233': 'http://entity.showroom.ewallet.lpb.com/xsd',
         'ax214': 'http://entity.ewallet.lpb.com/xsd',
@@ -526,14 +544,27 @@ def redis_thread_fun():
             time.sleep(0.01)
         while not share_param.redis_queue.empty():
             user_name, image = share_param.redis_queue.get()
-            base64_img = support.opencv_to_base64(image)
-            soap_message = support.get_soap_message(base64_img)
-            try:
-                response = requests.post(share_param.dev_config["SOAP"]["url"], data = soap_message, headers = {"Content-Type": "text/xml; charset=utf-8", "SOAPAction":""}, timeout=10)
-            except requests.exceptions.ConnectTimeout as e:
-                main_logger.error("faceSearch time out!")
+
+            #[START] Request close user to smartqueue
+            if image is None:
+                soap_message = support.get_soap_close_message(user_name)
+                try:
+                    main_logger.debug(f"Requesting closeSmartQueueByCamera {user_name}")
+                    response = requests.post(share_param.dev_config["SOAP"]["url"], data = soap_message, headers = {"Content-Type": "text/xml; charset=utf-8", "SOAPAction":""}, timeout=10)
+                except Exception as e:
+                    main_logger.error(f"closeSmartQueueByCamera {e}!")
+                    continue
                 continue
-            except:
+            #[END] Request close user to smartqueue
+
+            #[START] Request add user to smartqueue
+            base64_img = support.opencv_to_base64(image)
+            soap_message = support.get_soap_message(user_name, base64_img)
+            try:
+                main_logger.debug(f"Requesting getSmartCustVip {user_name}")
+                response = requests.post(share_param.dev_config["SOAP"]["url"], data = soap_message, headers = {"Content-Type": "text/xml; charset=utf-8", "SOAPAction":""}, timeout=10)
+            except Exception as e:
+                main_logger.error(f"getSmartCustVip {e}!")
                 continue
 
             dom = ET.fromstring(response.content)
@@ -557,7 +588,7 @@ def redis_thread_fun():
             max_vip = "0"
             thresh_score = 0.8
             for name, score, vip in zip(customerNames, scores, vips):
-                print(name.text, score.text, vip.text)
+                main_logger.debug(name.text, score.text, vip.text)
                 if name.text is None or score.text is None or vip.text is None:
                     continue
                 try:
@@ -566,7 +597,7 @@ def redis_thread_fun():
                     fthresh = float(fthresh)
                     name_scores.append((name.text,fscore))
                 except:
-                    print("Can't convert score string to number")
+                    main_logger.error("Can't convert score string to number")
                     continue
                 
                 thresh_score = fthresh
@@ -575,15 +606,17 @@ def redis_thread_fun():
                     max_name = name.text
                     max_vip = vip.text
 
-            print("max_name", max_name, "max_score", max_score, "max_vip", max_vip, "thresh", thresh_score)
+            main_logger.debug(f"max_name {max_name}, max_score {max_score}, max_vip {max_vip}, thresh {thresh_score}")
 
             if max_name is None or max_name == "" or max_score<thresh_score:
                 continue
             
-            if user_name in user_qualityscore_face_firsttime:
-                user_qualityscore_face_firsttime[user_name][7] = max_name
+            if user_name in user_info:
+                user_info[user_name][UserInfo.REAL_NAME] = max_name
             support.add_sayname_queue(max_name)
+            #[END] Request add user to smartqueue
 
+        #[START] Speak real name
         try:
             while not share_param.sayname_queue.empty():
                 name = share_param.sayname_queue.get()
@@ -597,8 +630,9 @@ def redis_thread_fun():
                     else:
                         namesays[name] = time.time()
         except:
-            print("Error can't say name")
+            main_logger.debug("Error can't say name")
             continue
+        #[END] Speak real name
 
 if __name__ == '__main__':
     main_logger.info("Starting application")
