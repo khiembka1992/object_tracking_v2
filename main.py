@@ -588,7 +588,7 @@ def redis_thread_fun():
             max_vip = "0"
             thresh_score = 0.8
             for name, score, vip in zip(customerNames, scores, vips):
-                main_logger.debug(name.text, score.text, vip.text)
+                main_logger.debug(f"{name.text}, {score.text}, {vip.text}")
                 if name.text is None or score.text is None or vip.text is None:
                     continue
                 try:
