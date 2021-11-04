@@ -559,9 +559,13 @@ def redis_thread_fun():
 
             #[START] Request add user to smartqueue
             base64_img = support.opencv_to_base64(image)
-            soap_message = support.get_soap_message(user_name, base64_img)
+            # soap_message = support.get_soap_message(user_name, base64_img)
+            # print(soap_message)
             try:
                 main_logger.debug(f"Requesting getSmartCustVip {user_name}")
+                soap_message = support.get_soap_close_message(user_name)
+                requests.post(share_param.dev_config["SOAP"]["url"], data = soap_message, headers = {"Content-Type": "text/xml; charset=utf-8", "SOAPAction":""}, timeout=10)
+                soap_message = support.get_soap_message(user_name, base64_img)
                 response = requests.post(share_param.dev_config["SOAP"]["url"], data = soap_message, headers = {"Content-Type": "text/xml; charset=utf-8", "SOAPAction":""}, timeout=10)
             except Exception as e:
                 main_logger.error(f"getSmartCustVip {e}!")

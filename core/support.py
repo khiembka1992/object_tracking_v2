@@ -61,7 +61,7 @@ soap_format = '''<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soa
                <xsd1:userName>hungdv</xsd1:userName>
             </xsd:header>
             <!--Zero or more repetitions:-->
-            <xsd:personal_id>{user_id}</xsd:personal_id>
+            <xsd:personalId>{user_id}</xsd:personalId>
             <xsd:imgBase64>{base64}</xsd:imgBase64>
          </esm:request>
       </esm:getSmartCustVip>
