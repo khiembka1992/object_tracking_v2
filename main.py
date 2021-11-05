@@ -19,7 +19,7 @@ import requests
 import xml.etree.ElementTree as ET
 class UserInfo:
     FACE_SIZE           = 0
-    SHARPNESS           = 1
+    QUALITY_SCORE       = 1
     STRAIGHT            = 2            
     FIRST_SEE_TIME      = 3
     FACE_CROP_EXPAND    = 4
@@ -27,8 +27,9 @@ class UserInfo:
     LAST_SEE_TIME       = 6
     REAL_NAME           = 7
     NUMBER_PUSHED       = 8
+    LAST_PUSH_TIME      = 9
 
-user_info = {}  #{username:[FACE_SIZE, SHARPNESS, STRAIGHT, FIRST_SEE_TIME, FACE_CROP_EXPAND, PUSHED, LAST_SEE_TIME, REAL_NAME, NUMBER_PUSHED]}
+user_info = {}  #{username:[FACE_SIZE, QUALITY_SCORE, STRAIGHT, FIRST_SEE_TIME, FACE_CROP_EXPAND, PUSHED, LAST_SEE_TIME, REAL_NAME, NUMBER_PUSHED]}
 
 formatter = logging.Formatter('%(asctime)s %(levelname)s %(message)s')
 handler = logging.FileHandler("main.log")        
@@ -227,7 +228,7 @@ def recogn_thread_fun():
                 continue
             
             # Remove user is not customer
-            if user_info[user][UserInfo.LAST_SEE_TIME] - user_info[user][UserInfo.FIRST_SEE_TIME] < 10 and time.time() - user_info[user][UserInfo.LAST_SEE_TIME] > 60:
+            if user_info[user][UserInfo.LAST_SEE_TIME] - user_info[user][UserInfo.FIRST_SEE_TIME] < 10 and time.time() - user_info[user][UserInfo.LAST_SEE_TIME] > 30:
                 support.add_redis_queue(user, None)
                 share_param.facerec_system.del_photo_by_user_name(user)
                 del user_info[user]
@@ -246,7 +247,7 @@ def recogn_thread_fun():
             #     continue
 
             #Check time from the last best face.
-            if time.time() - user_info[user][UserInfo.FIRST_SEE_TIME] < 2.0:
+            if time.time() - user_info[user][UserInfo.LAST_PUSH_TIME] < 3.0:
                 continue
 
             filename = f"{user}_{user_info[user][UserInfo.NUMBER_PUSHED]}.jpg"
@@ -258,6 +259,7 @@ def recogn_thread_fun():
             
             user_info[user][UserInfo.FACE_CROP_EXPAND] = None
             user_info[user][UserInfo.PUSHED] = True
+            user_info[user][UserInfo.LAST_PUSH_TIME] = time.time()
             user_info[user][UserInfo.NUMBER_PUSHED] += 1
             main_logger.info(f"Push face {user} to redis")
 
@@ -347,14 +349,10 @@ def recogn_thread_fun():
 
                 faceSize = float((bbox[3]-bbox[1])*(bbox[2]-bbox[0]))
                 isillumination, threshillumination = share_param.evaluter_cams[deviceID].check_illumination(faceCrop)
-                isNotBlur, threshnotblur = share_param.evaluter_cams[deviceID].check_not_blur(faceCrop)
+                isNotBlur, sharpness = share_param.evaluter_cams[deviceID].check_not_blur(faceCrop)
                 isStraightFace = share_param.evaluter_cams[deviceID].check_straight_face(rgb, landmark)
 
-                # if isNotBlur:
-                #     new_user_name = datetime.now().strftime("%H%M%S%f") + ".jpg"
-                #     photo_path = os.path.join("dataset/traindata", new_user_name)
-                #     cv2.imwrite(photo_path, cv2.cvtColor(faceCropExpand, cv2.COLOR_RGB2BGR))
-                # spamwriter.writerow([float(bbox[3]-bbox[1])*(bbox[2]-bbox[0]), float(threshnotblur), float(threshillumination)])
+                qualityScore = sharpness/(3 if 'mask' in attribute else 1)
                 
                 if (deviceId,trackid) in trackidtoname:
                     if score > share_param.dev_config["DEV"]["face_reg_score"]:
@@ -364,7 +362,7 @@ def recogn_thread_fun():
 
                     cv2.rectangle(rgbDraw, (int(bbox[0]), int(bbox[1])), (int(bbox[2]), int(bbox[3])), (0, 255, 0), 2)
                     y = bbox[1] - 15 if bbox[1] - 15 > 15 else bbox[1] + 15
-                    cv2.putText(rgbDraw, "{} {} {} {:03.3f} {:03.3f} {:03.3f} {}".format(attribute, trackid, trackidtoname[(deviceId,trackid)], score, threshillumination, threshnotblur, overlap), (int(bbox[0]), int(y)), cv2.FONT_HERSHEY_SIMPLEX, 0.75, (0, 255, 0), 2)
+                    cv2.putText(rgbDraw, "{} {} {} {:03.3f} {:03.3f} {:03.3f} {}".format(attribute, trackid, trackidtoname[(deviceId,trackid)], score, threshillumination, qualityScore, overlap), (int(bbox[0]), int(y)), cv2.FONT_HERSHEY_SIMPLEX, 0.75, (0, 255, 0), 2)
 
                     if isStraightFace and isillumination and not overlap:
                         bNotIn = share_param.facerec_system.sdk.check_not_in_database_notface(descriptor)
@@ -391,10 +389,10 @@ def recogn_thread_fun():
                             #End check straight face again
                             
                             share_param.facerec_system.add_photo_descriptor_by_user_name(faceCropExpand, descriptor, trackidtoname[(deviceId,trackid)])
-                            if threshnotblur > user_info[trackidtoname[(deviceId,trackid)]][UserInfo.SHARPNESS]:
+                            if qualityScore > user_info[trackidtoname[(deviceId,trackid)]][UserInfo.QUALITY_SCORE]:
                                 # if score < share_param.dev_config["DEV"]["face_reg_score"]:
                                 user_info[trackidtoname[(deviceId,trackid)]][UserInfo.FACE_SIZE] = faceSize
-                                user_info[trackidtoname[(deviceId,trackid)]][UserInfo.SHARPNESS] = threshnotblur
+                                user_info[trackidtoname[(deviceId,trackid)]][UserInfo.QUALITY_SCORE] = qualityScore
                                 user_info[trackidtoname[(deviceId,trackid)]][UserInfo.FACE_CROP_EXPAND] = faceCropExpand                                
                                 user_info[trackidtoname[(deviceId,trackid)]][UserInfo.PUSHED] = False
                                 # user_info[trackidtoname[(deviceId,trackid)]][UserInfo.FIRST_SEE_TIME] = time.time()
@@ -405,7 +403,7 @@ def recogn_thread_fun():
                     trackidtoname[(deviceId,trackid)] = user_name
                     cv2.rectangle(rgbDraw, (int(bbox[0]), int(bbox[1])), (int(bbox[2]), int(bbox[3])), (0, 255, 0), 2)
                     y = bbox[1] - 15 if bbox[1] - 15 > 15 else bbox[1] + 15
-                    cv2.putText(rgbDraw, "{} {} {} {:03.3f} {:03.3f} {:03.3f} {}".format(attribute, trackid, user_name, score, threshillumination, threshnotblur, overlap), (int(bbox[0]), int(y)), cv2.FONT_HERSHEY_SIMPLEX, 0.75, (0, 255, 0), 2)
+                    cv2.putText(rgbDraw, "{} {} {} {:03.3f} {:03.3f} {:03.3f} {}".format(attribute, trackid, user_name, score, threshillumination, qualityScore, overlap), (int(bbox[0]), int(y)), cv2.FONT_HERSHEY_SIMPLEX, 0.75, (0, 255, 0), 2)
 
                     # print("2UpdateTime")
                     user_info[user_name][UserInfo.LAST_SEE_TIME] = time.time()    #Update lastSeeTime
@@ -435,10 +433,10 @@ def recogn_thread_fun():
                             #End check straight face again
 
                             share_param.facerec_system.add_photo_descriptor_by_user_name(faceCropExpand, descriptor, user_name)
-                            if threshnotblur > user_info[user_name][UserInfo.SHARPNESS]:
+                            if qualityScore > user_info[user_name][UserInfo.QUALITY_SCORE]:
                                 # if score < share_param.dev_config["DEV"]["face_reg_score"]:
                                 user_info[user_name][UserInfo.FACE_SIZE] = faceSize
-                                user_info[user_name][UserInfo.SHARPNESS] = threshnotblur
+                                user_info[user_name][UserInfo.QUALITY_SCORE] = qualityScore
                                 user_info[user_name][UserInfo.FACE_CROP_EXPAND] = faceCropExpand
                                 user_info[user_name][UserInfo.PUSHED] = False
                                 # user_info[user_name][UserInfo.FIRST_SEE_TIME] = time.time()
@@ -448,7 +446,7 @@ def recogn_thread_fun():
                     new_user_name = datetime.now().strftime("%y%m%d%H%M%S%f")
                     cv2.rectangle(rgbDraw, (int(bbox[0]), int(bbox[1])), (int(bbox[2]), int(bbox[3])), (0, 0, 255), 2)
                     y = bbox[1] - 15 if bbox[1] - 15 > 15 else bbox[1] + 15
-                    cv2.putText(rgbDraw, "{} {} {} {:03.3f} {:03.3f} {:03.3f} {}".format(attribute,trackid, new_user_name, score, threshillumination, threshnotblur, overlap), (int(bbox[0]), int(y)), cv2.FONT_HERSHEY_SIMPLEX, 0.75, (0, 0, 255), 2)
+                    cv2.putText(rgbDraw, "{} {} {} {:03.3f} {:03.3f} {:03.3f} {}".format(attribute,trackid, new_user_name, score, threshillumination, qualityScore, overlap), (int(bbox[0]), int(y)), cv2.FONT_HERSHEY_SIMPLEX, 0.75, (0, 0, 255), 2)
 
                     if isNotBlur and isStraightFace and isillumination and not overlap:
                         bNotIn = share_param.facerec_system.sdk.check_not_in_database_notface(descriptor)
@@ -476,7 +474,7 @@ def recogn_thread_fun():
                             
                             trackidtoname[(deviceId,trackid)] = new_user_name
                             share_param.facerec_system.add_photo_descriptor_by_user_name(faceCropExpand, descriptor, new_user_name)
-                            user_info[new_user_name] = [faceSize, threshnotblur, isStraightFace, time.time(), faceCropExpand, False, time.time(), "", 0]
+                            user_info[new_user_name] = [faceSize, qualityScore, isStraightFace, time.time(), faceCropExpand, False, time.time(), "", 0, time.time()]
                             filename = new_user_name + "F.jpg"
                             photo_path = os.path.join("dataset/firstphotos", filename)
 
@@ -564,7 +562,7 @@ def redis_thread_fun():
             try:
                 main_logger.debug(f"Requesting getSmartCustVip {user_name}")
                 soap_message = support.get_soap_close_message(user_name)
-                requests.post(share_param.dev_config["SOAP"]["url"], data = soap_message, headers = {"Content-Type": "text/xml; charset=utf-8", "SOAPAction":""}, timeout=10)
+                response = requests.post(share_param.dev_config["SOAP"]["url"], data = soap_message, headers = {"Content-Type": "text/xml; charset=utf-8", "SOAPAction":""}, timeout=10)
                 soap_message = support.get_soap_message(user_name, base64_img)
                 response = requests.post(share_param.dev_config["SOAP"]["url"], data = soap_message, headers = {"Content-Type": "text/xml; charset=utf-8", "SOAPAction":""}, timeout=10)
             except Exception as e:
