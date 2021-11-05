@@ -560,9 +560,10 @@ def redis_thread_fun():
             # soap_message = support.get_soap_message(user_name, base64_img)
             # print(soap_message)
             try:
-                main_logger.debug(f"Requesting getSmartCustVip {user_name}")
+                main_logger.debug(f"Requesting closeSmartQueueByCamera {user_name}")
                 soap_message = support.get_soap_close_message(user_name)
                 response = requests.post(share_param.dev_config["SOAP"]["url"], data = soap_message, headers = {"Content-Type": "text/xml; charset=utf-8", "SOAPAction":""}, timeout=10)
+                main_logger.debug(f"Requesting getSmartCustVip {user_name}")
                 soap_message = support.get_soap_message(user_name, base64_img)
                 response = requests.post(share_param.dev_config["SOAP"]["url"], data = soap_message, headers = {"Content-Type": "text/xml; charset=utf-8", "SOAPAction":""}, timeout=10)
             except Exception as e:
