@@ -554,7 +554,8 @@ def redis_thread_fun():
                     continue
                 continue
             #[END] Request close user to smartqueue
-
+            if user_name in user_info and user_info[user_name][UserInfo.REAL_NAME] != "":
+                continue
             #[START] Request add user to smartqueue
             base64_img = support.opencv_to_base64(image)
             # soap_message = support.get_soap_message(user_name, base64_img)
