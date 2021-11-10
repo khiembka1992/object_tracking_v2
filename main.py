@@ -533,7 +533,8 @@ def redis_thread_fun():
         'ax214': 'http://entity.ewallet.lpb.com/xsd',
         'ax245': "http://entity.showroom.ewallet.lpb.com/xsd"
     }
-    namesays = {}
+
+    usernamepushed = set()
 
     while not share_param.bExit:
         if not share_param.bRunning:
@@ -554,18 +555,23 @@ def redis_thread_fun():
                     continue
                 continue
             #[END] Request close user to smartqueue
+
             if user_name in user_info and user_info[user_name][UserInfo.REAL_NAME] != "":
                 continue
+
             #[START] Request add user to smartqueue
             base64_img = support.opencv_to_base64(image)
             # soap_message = support.get_soap_message(user_name, base64_img)
             # print(soap_message)
             try:
+                if user_name in usernamepushed:
+                    main_logger.debug(f"Requesting closeSmartQueueByCamera {user_name}")
+                    soap_message = support.get_soap_close_message(user_name)
+                    response = requests.post(share_param.dev_config["SOAP"]["url"], data = soap_message, headers = {"Content-Type": "text/xml; charset=utf-8", "SOAPAction":""}, timeout=10)
                 main_logger.debug(f"Requesting getSmartCustVip {user_name}")
-                soap_message = support.get_soap_close_message(user_name)
-                response = requests.post(share_param.dev_config["SOAP"]["url"], data = soap_message, headers = {"Content-Type": "text/xml; charset=utf-8", "SOAPAction":""}, timeout=10)
                 soap_message = support.get_soap_message(user_name, base64_img)
                 response = requests.post(share_param.dev_config["SOAP"]["url"], data = soap_message, headers = {"Content-Type": "text/xml; charset=utf-8", "SOAPAction":""}, timeout=10)
+                usernamepushed.add(user_name)
             except Exception as e:
                 main_logger.error(f"getSmartCustVip {e}!")
                 continue
@@ -619,7 +625,13 @@ def redis_thread_fun():
             support.add_sayname_queue(max_name)
             #[END] Request add user to smartqueue
 
-        #[START] Speak real name
+def sayname_thread_fun():
+    namesays = {}
+    while not share_param.bExit:
+        if not share_param.bRunning:
+            time.sleep(1)
+        else:
+            time.sleep(0.01)
         try:
             while not share_param.sayname_queue.empty():
                 name = share_param.sayname_queue.get()
@@ -632,10 +644,9 @@ def redis_thread_fun():
                         support.say_name(name)
                     else:
                         namesays[name] = time.time()
-        except:
-            main_logger.debug("Error can't say name")
+        except Exception as e:
+            main_logger.error(f"Error sayname {e}")
             continue
-        #[END] Speak real name
 
 if __name__ == '__main__':
     main_logger.info("Starting application")
@@ -683,6 +694,7 @@ if __name__ == '__main__':
     share_param.recogn_thread = threading.Thread(target=recogn_thread_fun, daemon=True, args=())
     share_param.imshow_thread = threading.Thread(target=imshow_thread_fun, daemon=True, args=())
     share_param.redis_thread = threading.Thread(target=redis_thread_fun, daemon=True, args=())
+    share_param.sayname_thread = threading.Thread(target=sayname_thread_fun, daemon=True, args=())
     share_param.api_thread = threading.Thread(target=uvicorn.run, daemon=True, 
                                             kwargs={"app": share_param.app, 
                                             "host": share_param.dev_config["APISERVER"]["host"], 
@@ -699,9 +711,13 @@ if __name__ == '__main__':
     main_logger.info(f"imshow_thread started")
     share_param.redis_thread.start()
     main_logger.info(f"redis_thread started")
+    share_param.sayname_thread.start()
+    main_logger.info(f"sayname_thread started")
     share_param.api_thread.start()
     main_logger.info(f"api_thread started")
 
+    share_param.sayname_thread.join()
+    main_logger.info(f"sayname_thread quited")
     share_param.redis_thread.join()
     main_logger.info(f"redis_thread quited")
     share_param.imshow_thread.join()

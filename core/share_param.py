@@ -24,6 +24,7 @@ detect_thread = None
 recogn_thread = None
 imshow_thread = None
 redis_thread = None
+sayname_thread = None
 api_thread = None
 
 cam_queue = None
