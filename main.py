@@ -228,13 +228,13 @@ def recogn_thread_fun():
                 continue
             
             # Remove user is not customer
-            if user_info[user][UserInfo.LAST_SEE_TIME] - user_info[user][UserInfo.FIRST_SEE_TIME] < 10 and time.time() - user_info[user][UserInfo.LAST_SEE_TIME] > 30:
-                support.add_redis_queue(user, None)
-                share_param.facerec_system.del_photo_by_user_name(user)
-                del user_info[user]
-                trackidtoname = { k:v for k, v in trackidtoname.items() if v!=user }
-                main_logger.info(f"Remove {user} from database and smartqueue")
-                continue
+            # if user_info[user][UserInfo.LAST_SEE_TIME] - user_info[user][UserInfo.FIRST_SEE_TIME] < 10 and time.time() - user_info[user][UserInfo.LAST_SEE_TIME] > 30:
+            #     support.add_redis_queue(user, None)
+            #     share_param.facerec_system.del_photo_by_user_name(user)
+            #     del user_info[user]
+            #     trackidtoname = { k:v for k, v in trackidtoname.items() if v!=user }
+            #     main_logger.info(f"Remove {user} from database and smartqueue")
+            #     continue
 
             #Check new request
             if user_info[user][UserInfo.PUSHED]:
