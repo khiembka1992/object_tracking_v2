@@ -35,7 +35,7 @@ database_notface:                   # wheel,.. database
 tracking:                         # Join Detection and OpenCV and Embedding tracking
   threshsimilarityinstant: 0.6      # Feature similarity matching between previous frame with current frame
   threshiou: 0.2                    # IOU between opencv tracking with detection
-  threshsimilarityiou: 0.2          # Feature similarity when using IOU opencv tracking-detection
+  threshsimilarityiou: 0.3          # Feature similarity when using IOU opencv tracking-detection
   device: cuda                      # cpu, cuda
 evaluter:                           # Face quality evaluter
   ratio0_min: 0.7                   # min of left_eye_to_right_eye/middle_eye_to_middle_mouth distance
