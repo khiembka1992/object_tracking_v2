@@ -8,9 +8,9 @@ detector:                           # retina face detector
   batch_size: 2                     # for only openvino
 
 detector_post:                      # post detector
-  image_size: 224                   # image size input to detector. Default=224
-  nms_threshold: 0.7                # nms
-  conf_threshold: 0.7               # confidence
+  image_size: 64                   # image size input to detector. Default=224
+  nms_threshold: 0.25                # nms
+  conf_threshold: 0.93               # confidence
   device: cuda                      # cpu, cuda
   architecture: mnet1               # res50 (ResNet 50), mnet1 (mobilenet1)
 
