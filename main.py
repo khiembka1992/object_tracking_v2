@@ -570,7 +570,7 @@ def redis_thread_fun():
                     response = requests.post(share_param.dev_config["SOAP"]["url"], data = soap_message, headers = {"Content-Type": "text/xml; charset=utf-8", "SOAPAction":""}, timeout=10)
                 main_logger.debug(f"Requesting getSmartCustVip {user_name}")
                 soap_message = support.get_soap_message(user_name, base64_img)
-                response = requests.post(share_param.dev_config["SOAP"]["url"], data = soap_message, headers = {"Content-Type": "text/xml; charset=utf-8", "SOAPAction":""}, timeout=10)
+                response = requests.post(share_param.dev_config["SOAP"]["url"], data = soap_message, headers = {"Content-Type": "text/xml; charset=utf-8", "SOAPAction":""}, timeout=30)
                 usernamepushed.add(user_name)
             except Exception as e:
                 main_logger.error(f"getSmartCustVip {e}!")
