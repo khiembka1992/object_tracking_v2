@@ -545,15 +545,15 @@ def redis_thread_fun():
             user_name, image = share_param.redis_queue.get()
 
             #[START] Request close user to smartqueue
-            if image is None:
-                soap_message = support.get_soap_close_message(user_name)
-                try:
-                    main_logger.debug(f"Requesting closeSmartQueueByCamera {user_name}")
-                    response = requests.post(share_param.dev_config["SOAP"]["url"], data = soap_message, headers = {"Content-Type": "text/xml; charset=utf-8", "SOAPAction":""}, timeout=10)
-                except Exception as e:
-                    main_logger.error(f"closeSmartQueueByCamera {e}!")
-                    continue
-                continue
+            # if image is None:
+            #     soap_message = support.get_soap_close_message(user_name)
+            #     try:
+            #         main_logger.debug(f"Requesting closeSmartQueueByCamera {user_name}")
+            #         response = requests.post(share_param.dev_config["SOAP"]["url"], data = soap_message, headers = {"Content-Type": "text/xml; charset=utf-8", "SOAPAction":""}, timeout=10)
+            #     except Exception as e:
+            #         main_logger.error(f"closeSmartQueueByCamera {e}!")
+            #         continue
+            #     continue
             #[END] Request close user to smartqueue
 
             if user_name in user_info and user_info[user_name][UserInfo.REAL_NAME] != "":
@@ -564,10 +564,10 @@ def redis_thread_fun():
             # soap_message = support.get_soap_message(user_name, base64_img)
             # print(soap_message)
             try:
-                if user_name in usernamepushed:
-                    main_logger.debug(f"Requesting closeSmartQueueByCamera {user_name}")
-                    soap_message = support.get_soap_close_message(user_name)
-                    response = requests.post(share_param.dev_config["SOAP"]["url"], data = soap_message, headers = {"Content-Type": "text/xml; charset=utf-8", "SOAPAction":""}, timeout=10)
+                # if user_name in usernamepushed:
+                #     main_logger.debug(f"Requesting closeSmartQueueByCamera {user_name}")
+                #     soap_message = support.get_soap_close_message(user_name)
+                #     response = requests.post(share_param.dev_config["SOAP"]["url"], data = soap_message, headers = {"Content-Type": "text/xml; charset=utf-8", "SOAPAction":""}, timeout=10)
                 main_logger.debug(f"Requesting getSmartCustVip {user_name}")
                 soap_message = support.get_soap_message(user_name, base64_img)
                 response = requests.post(share_param.dev_config["SOAP"]["url"], data = soap_message, headers = {"Content-Type": "text/xml; charset=utf-8", "SOAPAction":""}, timeout=30)
